@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vibrant Order Book Viewer</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+      color: #e0e0ff;
+      min-height: 100vh;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+      animation: slideDown 0.6s ease-out;
+    }
+
+    h1 {
+      font-size: 3em;
+      background: linear-gradient(135deg, #00ff88, #00d4ff, #ff00ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 10px;
+      text-shadow: 0 0 30px rgba(0, 255, 136, 0.3);
+    }
+
+    .subtitle {
+      color: #00ff88;
+      font-size: 0.95em;
+      opacity: 0.8;
+    }
+
+    .controls-section {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto auto;
+      gap: 15px;
+      margin-bottom: 30px;
+      background: rgba(20, 30, 60, 0.5);
+      padding: 20px;
+      border-radius: 15px;
+      border: 1px solid rgba(0, 255, 136, 0.2);
+      backdrop-filter: blur(10px);
+      animation: slideUp 0.6s ease-out 0.1s both;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    label {
+      color: #00d4ff;
+      font-weight: 600;
+      font-size: 0.9em;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      padding: 12px 15px;
+      border: 2px solid rgba(0, 255, 136, 0.3);
+      background: rgba(10, 20, 40, 0.8);
+      color: #e0e0ff;
+      border-radius: 8px;
+      font-size: 1em;
+      transition: all 0.3s ease;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus {
+      outline: none;
+      border-color: #00ff88;
+      box-shadow: 0 0 20px rgba(0, 255, 136, 0.4);
+      background: rgba(10, 20, 50, 0.9);
+    }
+
+    .button-group {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    button {
+      padding: 12px 28px;
+      font-size: 1em;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    button::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.2);
+      transition: left 0.4s ease;
+      z-index: -1;
+    }
+
+    button:hover::before {
+      left: 100%;
+    }
+
+    #loadBtn {
+      background: linear-gradient(135deg, #00ff88, #00d4ff);
+      color: #0a0e27;
+      box-shadow: 0 0 20px rgba(0, 255, 136, 0.4);
+    }
+
+    #loadBtn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 30px rgba(0, 255, 136, 0.6),
+                   inset 0 0 20px rgba(255, 255, 255, 0.2);
+    }
+
+    #loadBtn:active {
+      transform: translateY(-1px);
+    }
+
+    .refresh-btn {
+      background: linear-gradient(135deg, #ff00ff, #ff006e);
+      color: white;
+      box-shadow: 0 0 20px rgba(255, 0, 255, 0.3);
+    }
+
+    .refresh-btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 30px rgba(255, 0, 255, 0.5);
+    }
+
+    #status {
+      margin-top: 10px;
+      font-weight: 600;
+      font-size: 0.95em;
+      min-height: 25px;
+    }
+
+    .status-loading {
+      color: #00d4ff;
+      animation: pulse 1.5s infinite;
+    }
+
+    .status-success {
+      color: #00ff88;
+    }
+
+    .status-error {
+      color: #ff006e;
+    }
+
+    .orderbook-wrapper {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      animation: slideUp 0.6s ease-out 0.2s both;
+    }
+
+    .orderbook-section {
+      background: rgba(20, 30, 60, 0.4);
+      border-radius: 15px;
+      overflow: hidden;
+      border: 1px solid;
+      backdrop-filter: blur(10px);
+    }
+
+    .asks-section {
+      border-color: rgba(255, 0, 110, 0.3);
+    }
+
+    .bids-section {
+      border-color: rgba(0, 255, 136, 0.3);
+    }
+
+    .section-header {
+      padding: 15px 20px;
+      font-weight: 700;
+      font-size: 1.1em;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      border-bottom: 2px solid;
+    }
+
+    .asks-header {
+      background: linear-gradient(90deg, rgba(255, 0, 110, 0.1), transparent);
+      border-color: #ff006e;
+      color: #ff006e;
+    }
+
+    .bids-header {
+      background: linear-gradient(90deg, rgba(0, 255, 136, 0.1), transparent);
+      border-color: #00ff88;
+      color: #00ff88;
+    }
+
+    .orderbook-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .orderbook-table thead {
+      background: rgba(0, 0, 0, 0.3);
+    }
+
+    .orderbook-table th {
+      padding: 12px 15px;
+      text-align: right;
+      font-size: 0.85em;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #b0b0ff;
+      font-weight: 600;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .orderbook-table th:first-child {
+      text-align: left;
+    }
+
+    .orderbook-table tbody tr {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      transition: all 0.2s ease;
+    }
+
+    .orderbook-table tbody tr:hover {
+      background: rgba(255, 255, 255, 0.05);
+      transform: scale(1.01);
+    }
+
+    .asks-row {
+      background: linear-gradient(90deg, rgba(255, 0, 110, 0.08) 0%, rgba(255, 0, 110, 0) 100%);
+    }
+
+    .asks-row:hover {
+      background: linear-gradient(90deg, rgba(255, 0, 110, 0.15) 0%, rgba(255, 0, 110, 0.05) 100%);
+      box-shadow: inset 0 0 15px rgba(255, 0, 110, 0.1);
+    }
+
+    .bids-row {
+      background: linear-gradient(90deg, rgba(0, 255, 136, 0.08) 0%, rgba(0, 255, 136, 0) 100%);
+    }
+
+    .bids-row:hover {
+      background: linear-gradient(90deg, rgba(0, 255, 136, 0.15) 0%, rgba(0, 255, 136, 0.05) 100%);
+      box-shadow: inset 0 0 15px rgba(0, 255, 136, 0.1);
+    }
+
+    .orderbook-table td {
+      padding: 12px 15px;
+      text-align: right;
+      font-size: 0.95em;
+      font-weight: 500;
+    }
+
+    .price-cell {
+      text-align: left;
+      font-weight: 700;
+      font-size: 1.05em;
+      font-family: 'Courier New', monospace;
+    }
+
+    .asks-price {
+      color: #ff4081;
+    }
+
+    .bids-price {
+      color: #00ff88;
+    }
+
+    .qty-cell {
+      color: #b0b0ff;
+      font-family: 'Courier New', monospace;
+    }
+
+    .empty-message {
+      padding: 40px 20px;
+      text-align: center;
+      color: #808080;
+      font-size: 1.1em;
+    }
+
+    .update-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background: #00ff88;
+      border-radius: 50%;
+      margin-left: 8px;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes slideUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes pulse {
+      0%, 100% {
+        opacity: 1;
+        box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.7);
+      }
+      50% {
+        opacity: 0.7;
+      }
+      100% {
+        opacity: 1;
+        box-shadow: 0 0 0 10px rgba(0, 255, 136, 0);
+      }
+    }
+
+    @media (max-width: 768px) {
+      h1 {
+        font-size: 2em;
+      }
+
+      .controls-section {
+        grid-template-columns: 1fr;
+      }
+
+      .button-group {
+        grid-column: 1;
+      }
+
+      .orderbook-wrapper {
+        grid-template-columns: 1fr;
+      }
+
+      .orderbook-table th,
+      .orderbook-table td {
+        padding: 10px;
+        font-size: 0.85em;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>💎 ORDER BOOK VIEWER</h1>
+      <p class="subtitle">Real-time market depth analysis</p>
+    </header>
+
+    <div class="controls-section">
+      <div class="control-group">
+        <label for="symbol">Asset Symbol</label>
+        <input type="text" id="symbol" value="XAUUSD" placeholder="e.g., XAUUSD, EURUSD, GBPUSD">
+      </div>
+      <div class="control-group">
+        <label for="limit">Depth Levels</label>
+        <input type="number" id="limit" value="15" min="5" max="100">
+      </div>
+      <div class="control-group">
+        <label for="refreshInterval">Refresh (seconds)</label>
+        <input type="number" id="refreshInterval" value="5" min="1" max="60">
+      </div>
+      <div class="button-group">
+        <button id="loadBtn">Load Order Book</button>
+        <button id="refreshToggle" class="refresh-btn">Auto: OFF</button>
+      </div>
+    </div>
+
+    <div id="status"></div>
+
+    <div class="orderbook-wrapper">
+      <div class="orderbook-section asks-section">
+        <div class="section-header asks-header">📈 ASKS (Selling) <span class="update-indicator"></span></div>
+        <table class="orderbook-table">
+          <thead>
+            <tr>
+              <th>Price</th>
+              <th>Quantity</th>
+            </tr>
+          </thead>
+          <tbody id="asksTbody"></tbody>
+        </table>
+        <div id="asksEmpty" class="empty-message">No data loaded</div>
+      </div>
+
+      <div class="orderbook-section bids-section">
+        <div class="section-header bids-header">📉 BIDS (Buying) <span class="update-indicator"></span></div>
+        <table class="orderbook-table">
+          <thead>
+            <tr>
+              <th>Price</th>
+              <th>Quantity</th>
+            </tr>
+          </thead>
+          <tbody id="bidsTbody"></tbody>
+        </table>
+        <div id="bidsEmpty" class="empty-message">No data loaded</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const symbolInput = document.getElementById('symbol');
+    const limitInput = document.getElementById('limit');
+    const refreshIntervalInput = document.getElementById('refreshInterval');
+    const loadBtn = document.getElementById('loadBtn');
+    const refreshToggle = document.getElementById('refreshToggle');
+    const status = document.getElementById('status');
+    const asksTbody = document.getElementById('asksTbody');
+    const bidsTbody = document.getElementById('bidsTbody');
+    const asksEmpty = document.getElementById('asksEmpty');
+    const bidsEmpty = document.getElementById('bidsEmpty');
+
+    let autoRefreshInterval = null;
+    let isAutoRefresh = false;
+
+    const assetPrices = {
+      'XAUUSD': 2050,
+      'EURUSD': 1.0950,
+      'GBPUSD': 1.2750,
+      'USDJPY': 149.50,
+      'AUDUSD': 0.6680,
+      'NZDUSD': 0.6120
+    };
+
+    function generateMockOrderbook(symbol, basePrice, limit) {
+      const asks = [];
+      const bids = [];
+      
+      for (let i = 0; i < limit; i++) {
+        const spreadMultiplier = 1 + (i * 0.0001);
+        const askPrice = basePrice * spreadMultiplier;
+        const bidPrice = basePrice / (spreadMultiplier * 1.0002);
+        
+        const volume = Math.random() * 100 + 10;
+        asks.push([askPrice, volume]);
+        bids.push([bidPrice, volume * 0.95]);
+      }
+      
+      return { asks, bids };
+    }
+
+    function formatNumber(num) {
+      return parseFloat(num).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 8
+      });
+    }
+
+    function updateUI(asks, bids) {
+      asksTbody.innerHTML = '';
+      bidsTbody.innerHTML = '';
+      
+      asks.forEach(([price, qty]) => {
+        const row = document.createElement('tr');
+        row.className = 'asks-row';
+        row.innerHTML = `
+          <td class="price-cell asks-price">${formatNumber(price)}</td>
+          <td class="qty-cell">${formatNumber(qty)}</td>
+        `;
+        asksTbody.appendChild(row);
+      });
+
+      bids.forEach(([price, qty]) => {
+        const row = document.createElement('tr');
+        row.className = 'bids-row';
+        row.innerHTML = `
+          <td class="price-cell bids-price">${formatNumber(price)}</td>
+          <td class="qty-cell">${formatNumber(qty)}</td>
+        `;
+        bidsTbody.appendChild(row);
+      });
+
+      asksEmpty.style.display = asks.length === 0 ? 'block' : 'none';
+      bidsEmpty.style.display = bids.length === 0 ? 'block' : 'none';
+    }
+
+    function fetchOrderbook() {
+      const symbol = symbolInput.value.trim().toUpperCase();
+      const limit = parseInt(limitInput.value) || 15;
+
+      if (!symbol) {
+        status.textContent = '❌ Please enter a symbol';
+        status.className = 'status-error';
+        return;
+      }
+
+      status.textContent = '⏳ Loading...';
+      status.className = 'status-loading';
+
+      // Check if it's a forex/commodity symbol
+      if (assetPrices[symbol]) {
+        const { asks, bids } = generateMockOrderbook(symbol, assetPrices[symbol], limit);
+        updateUI(asks, bids);
+        status.textContent = `✅ ${symbol} loaded at ${new Date().toLocaleTimeString()}`;
+        status.className = 'status-success';
+        return;
+      }
+
+      // Try crypto API
+      fetch(`https://api.binance.com/fapi/v1/depth?symbol=${symbol}&limit=${limit}`)
+        .then(resp => {
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          return resp.json();
+        })
+        .then(data => {
+          const bids = data.bids.map(d => [parseFloat(d[0]), parseFloat(d[1])]).reverse();
+          const asks = data.asks.map(d => [parseFloat(d[0]), parseFloat(d[1])]).reverse();
+
+          updateUI(asks, bids);
+          status.textContent = `✅ ${symbol} loaded at ${new Date().toLocaleTimeString()}`;
+          status.className = 'status-success';
+        })
+        .catch(err => {
+          status.textContent = `❌ Error: ${err.message}. Try XAUUSD, EURUSD, GBPUSD, or crypto symbols like BTCUSDT`;
+          status.className = 'status-error';
+          updateUI([], []);
+        });
+    }
+
+    function toggleAutoRefresh() {
+      isAutoRefresh = !isAutoRefresh;
+      refreshToggle.textContent = isAutoRefresh ? 'Auto: ON ⚡' : 'Auto: OFF';
+
+      if (isAutoRefresh) {
+        refreshToggle.style.background = 'linear-gradient(135deg, #00ff88, #00d4ff)';
+        refreshToggle.style.color = '#0a0e27';
+        const interval = (parseInt(refreshIntervalInput.value) || 5) * 1000;
+        autoRefreshInterval = setInterval(fetchOrderbook, interval);
+        fetchOrderbook();
+      } else {
+        refreshToggle.style.background = 'linear-gradient(135deg, #ff00ff, #ff006e)';
+        refreshToggle.style.color = 'white';
+        clearInterval(autoRefreshInterval);
+      }
+    }
+
+    loadBtn.addEventListener('click', fetchOrderbook);
+    refreshToggle.addEventListener('click', toggleAutoRefresh);
+    symbolInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') fetchOrderbook();
+    });
+
+    // Load initial data for XAUUSD
+    fetchOrderbook();
+  </script>
+</body>
+</html>
+            const tr = document.createElement('tr');
+            const askCell = document.createElement('td');
+            const bidCell = document.createElement('td');
+            askCell.textContent = i < asks.length ? `${asks[i][0]} (${asks[i][1]})` : '-';
+            bidCell.textContent = i < bids.length ? `${bids[bids.length - 1 - i][0]} (${bids[bids.length - 1 - i][1]})` : '-';
+            tr.appendChild(askCell);
+            tr.appendChild(bidCell);
+            tbody.appendChild(tr);
+          }
+          status.textContent = `Orderbook for ${sym}`;
+        })
+        .catch(err => { status.textContent = 'Error: ' + err.message; });
+    }
+
+    function startPolling() {
+      clearInterval(pollTimer);
+      pollTimer = setInterval(fetchOrderbook, 2000);   // 2‑second interval
+    }
+
+    loadBtn.onclick = () => { fetchOrderbook(); startPolling(); };
+
+    // Load once immediately on page load
+    fetchOrderbook();
+    startPolling();
+  </script>
+</body>
+</html>
